@@ -15,7 +15,7 @@ import tempfile
 import cv2
 import numpy as np
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 WIDTH, HEIGHT = 640, 360
 LIMIT = 240
 FORMATS = {".mp4", ".webm", ".mov", ".mkv"}
@@ -91,7 +91,7 @@ def detect(path, times):
            "file,pipe", "-i", str(path), "-map", "0:v:0", "-an", "-sn",
            "-vf", "scale=640:360:force_original_aspect_ratio=decrease,"
                   "pad=640:360:(ow-iw)/2:(oh-ih)/2,format=gray",
-           "-vsync", "0", "-f", "rawvideo", "-pix_fmt", "gray",
+           "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "gray",
            "-threads", "1", "pipe:1"]
     events, changes = [], []
     previous = older = None
@@ -204,7 +204,7 @@ def extract(path, root, indices):
         with tempfile.TemporaryDirectory(dir=root) as tmp:
             run(["ffmpeg", "-v", "error", "-nostdin", "-protocol_whitelist",
                  "file,pipe", "-i", str(path), "-map", "0:v:0",
-                 "-vf", "select="+expr, "-vsync", "0", "-frames:v",
+                 "-vf", "select="+expr, "-fps_mode", "passthrough", "-frames:v",
                  str(len(batch)), "-threads", "1", str(Path(tmp)/"%06d.png")])
             outputs = sorted(Path(tmp).glob("*.png"))
             if len(outputs) != len(batch):

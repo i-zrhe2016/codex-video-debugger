@@ -4,7 +4,7 @@
 
 ## 安装
 
-需要 Python 3.10+、FFmpeg 和 FFprobe（均在 PATH 中）。
+需要 Python 3.10+、FFmpeg / FFprobe 5.1+（均在 PATH 中）。
 
 ```bash
 git clone https://github.com/i-zrhe2016/codex-video-debugger.git
@@ -51,4 +51,4 @@ python scripts/cli.py clean VIDEO_ID
 python -m unittest discover -s tests -v
 ```
 
-集成测试使用 FFmpeg 生成合成视频，不依赖真实用户录屏。GitHub Actions 在 Linux、Windows 和 macOS 上运行测试。
+集成测试使用 FFmpeg 生成恒定帧率和可变帧率的合成故障视频，并验证中文及空格路径、实际画面像素、时间戳映射和缓存，不依赖真实用户录屏。GitHub Actions 在 Linux、Windows 和 macOS 上运行测试。

@@ -41,7 +41,7 @@ class IntegrationTests(unittest.TestCase):
     def test_recording_workflow(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            video = root/"bug.mp4"
+            video = root/"故障 recording.mp4"
             cache = root/"cache"
             # 30 gray frames, a single black frame at t=1, then gray.
             subprocess.run(["ffmpeg","-v","error","-y","-f","lavfi",
@@ -67,10 +67,45 @@ class IntegrationTests(unittest.TestCase):
             frame = cli("seek",vid,"--time","1.0")["frames"][0]
             self.assertEqual(frame["frame"],30)
             self.assertTrue(Path(frame["path"]).is_file())
+            pixels = m.cv2.imdecode(m.np.fromfile(frame["path"], dtype=m.np.uint8), m.cv2.IMREAD_GRAYSCALE)
+            self.assertLess(float(pixels.mean()), 16)
             frames = cli("scan",vid,"--start",".9","--end","1.1")["frames"]
             self.assertIn(30,[f["frame"] for f in frames])
             self.assertEqual(cli("clean",vid)["removed"],vid)
             self.assertFalse((cache/vid).exists())
+
+
+    def test_variable_frame_rate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            video = root/"vfr.mp4"
+            cache = root/"cache"
+            subprocess.run(["ffmpeg","-v","error","-y","-f","lavfi",
+                            "-i","color=c=gray:s=320x240:r=30:d=2",
+                            "-vf","drawbox=x=0:y=0:w=iw:h=ih:color=black:t=fill:enable=eq(n\\,30),select=not(mod(n\\,3))+eq(n\\,1)",
+                            "-fps_mode","passthrough","-c:v","mpeg4","-q:v","2",
+                            str(video)],check=True)
+
+            def cli(*args):
+                return json.loads(subprocess.check_output(
+                    [sys.executable,str(CLI),"--cache",str(cache),*args]))
+
+            first = cli("analyze",str(video))
+            vid = first["video_id"]
+            self.assertEqual(first["frame_count"],21)
+            frames = cli("scan",vid,"--start","0","--end",".2")["frames"]
+            self.assertEqual([f["frame"] for f in frames],[0,1,2,3])
+            self.assertAlmostEqual(frames[1]["time"],1/30,places=5)
+            self.assertAlmostEqual(frames[2]["time"],.1,places=5)
+            frame = cli("seek",vid,"--time","1")["frames"][0]
+            self.assertEqual(frame["frame"],11)
+            self.assertAlmostEqual(frame["time"],1.0,places=5)
+            pixels = m.cv2.imdecode(m.np.fromfile(frame["path"],dtype=m.np.uint8),
+                                    m.cv2.IMREAD_GRAYSCALE)
+            self.assertLess(float(pixels.mean()),16)
+            events = cli("events",vid)["events"]
+            self.assertTrue(any(e["type"]=="black_screen" and e["start_frame"]==11
+                                for e in events))
 
 
 if __name__ == "__main__":
